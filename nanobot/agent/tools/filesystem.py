@@ -193,6 +193,54 @@ class WriteFileTool(_FsTool):
 
 
 # ---------------------------------------------------------------------------
+# create_file
+# ---------------------------------------------------------------------------
+
+class CreateFileTool(_FsTool):
+    """Create a new file in the workspace (fails if file already exists)."""
+
+    @property
+    def name(self) -> str:
+        return "create_file"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Create a new file at the given path with the specified content. "
+            "Fails if the file already exists — use write_file to overwrite or edit_file to modify. "
+            "Creates parent directories if needed."
+        )
+
+    @property
+    def parameters(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The file path to create"},
+                "content": {"type": "string", "description": "The content to write to the new file"},
+            },
+            "required": ["path", "content"],
+        }
+
+    async def execute(self, path: str | None = None, content: str | None = None, **kwargs: Any) -> str:
+        try:
+            if not path:
+                raise ValueError("Unknown path")
+            if content is None:
+                raise ValueError("Unknown content")
+            fp = self._resolve(path)
+            if fp.exists():
+                return f"Error: File already exists: {path}. Use write_file to overwrite or edit_file to modify."
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text(content, encoding="utf-8")
+            return f"Successfully created {fp} ({len(content)} bytes)"
+        except PermissionError as e:
+            return f"Error: {e}"
+        except Exception as e:
+            return f"Error creating file: {e}"
+
+
+# ---------------------------------------------------------------------------
 # edit_file
 # ---------------------------------------------------------------------------
 

@@ -29,16 +29,33 @@ class SpawnTool(Tool):
 
     @property
     def description(self) -> str:
+        available = self._manager.get_available_roles()
+        roles_desc = ""
+        if available:
+            role_items = [f"'{r}'" for r in available]
+            roles_desc = (
+                f" Available roles: {', '.join(role_items)}. "
+                "Choose the role best suited for the task. "
+                "If no role fits, omit 'role' to use a generic subagent."
+            )
         return (
             "Spawn a subagent to handle a task in the background. "
             "Use this for complex or time-consuming tasks that can run independently. "
-            "The subagent will complete the task and report back when done. "
+            "The subagent will complete the task and report back when done."
+            f"{roles_desc} "
             "For deliverables or existing projects, inspect the workspace first "
             "and use a dedicated subdirectory when helpful."
         )
 
     @property
     def parameters(self) -> dict[str, Any]:
+        available = self._manager.get_available_roles()
+        role_prop: dict[str, Any] = {
+            "type": "string",
+            "description": "The subagent role to use. Determines the subagent's expertise, model, and available tools.",
+        }
+        if available:
+            role_prop["enum"] = available
         return {
             "type": "object",
             "properties": {
@@ -46,6 +63,7 @@ class SpawnTool(Tool):
                     "type": "string",
                     "description": "The task for the subagent to complete",
                 },
+                "role": role_prop,
                 "label": {
                     "type": "string",
                     "description": "Optional short label for the task (for display)",
@@ -54,10 +72,11 @@ class SpawnTool(Tool):
             "required": ["task"],
         }
 
-    async def execute(self, task: str, label: str | None = None, **kwargs: Any) -> str:
+    async def execute(self, task: str, role: str | None = None, label: str | None = None, **kwargs: Any) -> str:
         """Spawn a subagent to execute the given task."""
         return await self._manager.spawn(
             task=task,
+            role=role,
             label=label,
             origin_channel=self._origin_channel,
             origin_chat_id=self._origin_chat_id,
